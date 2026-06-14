@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, ExternalLink, RefreshCw, Loader2, Download, FileText, Upload } from "lucide-react";
+import { Search, ExternalLink, RefreshCw, Loader2, Download, FileText, Upload, Trash2 } from "lucide-react";
 import { supabase, ADMIN_LIST_COLUMNS, ADMIN_LIST_LIMIT } from "../../lib/supabase";
-import { getSignedDocUrl, updatePaymentStatus, uploadQuotation } from "../../lib/submitKyc";
+import { getSignedDocUrl, updatePaymentStatus, uploadQuotation, deleteClientSubmission } from "../../lib/submitKyc";
 import { QUOTATION_MIME_TYPES, validateQuotationFile } from "../../lib/validation";
 import { fieldClass, btnSecondary } from "../../lib/styles";
 
-const STATUS_OPTIONS = ["active", "overdue", "defaulted", "cleared"];
+const STATUS_OPTIONS = ["active", "pending", "completed"];
+
+const STATUS_LABELS = {
+  active: "Active",
+  pending: "Due",
+  completed: "Completed",
+};
 
 const statusColors = {
   active: "bg-emerald-100 text-emerald-800",
-  overdue: "bg-amber-100 text-amber-800",
-  defaulted: "bg-red-100 text-red-800",
-  cleared: "bg-slate-100 text-slate-700",
+  pending: "bg-amber-100 text-amber-800",
+  completed: "bg-slate-100 text-slate-700",
 };
 
 const DOC_LABELS = {
@@ -204,6 +209,8 @@ export default function AdminDashboard({ onSignOut }) {
   const [quotationFile, setQuotationFile] = useState(null);
   const [quotationError, setQuotationError] = useState("");
   const [quotationUploading, setQuotationUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const quotationInputRef = useRef(null);
 
   const loadRows = useCallback(async (silent = false) => {
@@ -244,6 +251,7 @@ export default function AdminDashboard({ onSignOut }) {
     setSignaturePreviewUrl(null);
     setQuotationFile(null);
     setQuotationError("");
+    setDeleteError("");
     setDetailLoading(true);
 
     try {
@@ -315,6 +323,27 @@ export default function AdminDashboard({ onSignOut }) {
     }
   };
 
+  const handleDelete = async () => {
+    if (!selected) return;
+
+    const confirmed = window.confirm(
+      `Delete ${selected.full_name}'s profile and all uploaded documents? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteClientSubmission(selected.id);
+      setRows((prev) => prev.filter((r) => r.id !== selected.id));
+      setSelected(null);
+    } catch (err) {
+      setDeleteError(err.message || "Delete failed");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const docPaths = selected
     ? {
         pan: selected.pan_image_path,
@@ -372,7 +401,7 @@ export default function AdminDashboard({ onSignOut }) {
           <option value="all">All statuses</option>
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>
-              {s.charAt(0).toUpperCase() + s.slice(1)}
+              {STATUS_LABELS[s]}
             </option>
           ))}
         </select>
@@ -422,9 +451,9 @@ export default function AdminDashboard({ onSignOut }) {
                     </td>
                     <td className="px-4 py-3.5">
                       <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${statusColors[row.payment_status]}`}
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${statusColors[row.payment_status] ?? "bg-slate-100 text-slate-700"}`}
                       >
-                        {row.payment_status}
+                        {STATUS_LABELS[row.payment_status] ?? row.payment_status}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-[var(--color-muted)]">
@@ -603,15 +632,40 @@ export default function AdminDashboard({ onSignOut }) {
                       type="button"
                       disabled={saving}
                       onClick={() => saveStatus(s)}
-                      className={`rounded-full px-3 py-1.5 text-[12px] font-semibold capitalize transition-opacity ${
+                      className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-opacity ${
                         selected.payment_status === s
                           ? "bg-[var(--color-accent)] text-white"
                           : "border border-[var(--color-line)] hover:border-[var(--color-accent)]"
                       }`}
                     >
-                      {s}
+                      {STATUS_LABELS[s]}
                     </button>
                   ))}
+                </div>
+
+                <div className="mt-6 rounded-xl border border-red-200 bg-red-50/50 p-4">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-red-800">
+                    Danger zone
+                  </p>
+                  <p className="mt-1 text-[13px] text-red-900/80">
+                    Permanently remove this client profile and all associated documents.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={deleting || saving || quotationUploading}
+                    onClick={handleDelete}
+                    className="mt-3 flex items-center gap-2 rounded-full border border-red-300 bg-white px-4 py-2 text-[13px] font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+                  >
+                    {deleting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                    {deleting ? "Deleting…" : "Delete client profile"}
+                  </button>
+                  {deleteError && (
+                    <p className="mt-2 text-[12px] text-red-700">{deleteError}</p>
+                  )}
                 </div>
 
                 <button

@@ -96,6 +96,27 @@ export async function uploadQuotation(submissionId, file) {
   return data;
 }
 
+export async function deleteClientSubmission(submissionId) {
+  if (!edgeFunctionUrl || !supabase) throw new Error("portal-not-configured");
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
+  if (!token) throw new Error("not-authenticated");
+
+  const res = await fetch(`${edgeFunctionUrl}/admin-delete-submission`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ submission_id: submissionId }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "delete-failed");
+  return data;
+}
+
 export async function updatePaymentStatus(id, paymentStatus, notes) {
   if (!supabase) throw new Error("portal-not-configured");
 

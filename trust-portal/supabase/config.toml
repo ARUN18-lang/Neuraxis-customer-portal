@@ -15,3 +15,6 @@ verify_jwt = true
 
 [functions.admin-upload-quotation]
 verify_jwt = true
+
+[functions.admin-delete-submission]
+verify_jwt = true
