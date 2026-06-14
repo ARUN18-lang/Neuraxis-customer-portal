@@ -1,6 +1,6 @@
 -- Neuraxis Trust Portal — KYC schema, RLS, and storage
 
-CREATE TYPE payment_status AS ENUM ('active', 'overdue', 'defaulted', 'cleared');
+CREATE TYPE payment_status AS ENUM ('active', 'pending', 'completed');
 
 CREATE TABLE client_kyc_submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
