@@ -1,0 +1,17 @@
+# Supabase local config — link to your project with: supabase link
+project_id = "your-project-id"
+
+[api]
+enabled = true
+
+[db]
+major_version = 15
+
+[functions.submit-kyc]
+verify_jwt = false
+
+[functions.admin-doc-url]
+verify_jwt = true
+
+[functions.admin-upload-quotation]
+verify_jwt = true
