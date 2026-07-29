@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 
-const STEPS = ["Personal", "Address", "Documents", "Consent"];
+const STEPS = ["Personal", "Address", "Signature", "Consent"];
 
 export default function StepProgress({ currentStep }) {
   const progress = ((currentStep + 1) / STEPS.length) * 100;
