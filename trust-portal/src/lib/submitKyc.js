@@ -1,6 +1,6 @@
 import { edgeFunctionUrl, supabase, supabaseConfigured } from "./supabase";
 import { compressFileIfNeeded } from "./compressImage";
-import { normalizePan, normalizePhone, normalizeAadhar } from "./validation";
+import { normalizePhone } from "./validation";
 
 export const submitEnabled = supabaseConfigured;
 
@@ -17,20 +17,10 @@ export async function submitKyc(form, turnstileToken) {
   body.append("city", form.city.trim());
   body.append("state", form.state.trim());
   body.append("pincode", form.pincode.trim());
-  if (form.panNumber.trim()) body.append("pan_number", normalizePan(form.panNumber));
-  if (form.aadharNumber.trim()) {
-    body.append("aadhar_number", normalizeAadhar(form.aadharNumber));
-  }
   body.append("project_name", form.projectName.trim());
   if (form.quotedAmount) body.append("quoted_amount", form.quotedAmount);
   body.append("consent", "true");
   if (turnstileToken) body.append("turnstile_token", turnstileToken);
-  if (form.panFile) {
-    body.append("pan_file", await compressFileIfNeeded(form.panFile));
-  }
-  if (form.aadharFile) {
-    body.append("aadhar_file", await compressFileIfNeeded(form.aadharFile));
-  }
   if (form.signatureFile) {
     body.append("signature_file", await compressFileIfNeeded(form.signatureFile));
   }
