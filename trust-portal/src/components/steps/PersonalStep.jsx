@@ -48,7 +48,7 @@ export default function PersonalStep({ form, errors, onChange }) {
         </div>
         <div>
           <label htmlFor="email" className={labelClass}>
-            Email <span className="text-[var(--color-muted)]/60">(optional)</span>
+            Email
           </label>
           <input
             id="email"

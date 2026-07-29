@@ -13,10 +13,8 @@ const ALLOWED_TYPES = [
   "image/webp",
   "application/pdf",
 ];
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
-const AADHAR_REGEX = /^\d{12}$/;
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
@@ -115,23 +113,17 @@ Deno.serve(async (req) => {
     const city = form.get("city")?.toString().trim() || "";
     const state = form.get("state")?.toString().trim() || "";
     const pincode = form.get("pincode")?.toString().trim() || "";
-    const panNumber = form.get("pan_number")?.toString().trim().toUpperCase() || "";
-    const aadharRaw =
-      form.get("aadhar_number")?.toString() ||
-      form.get("aadhar_last4")?.toString() ||
-      "";
-    const aadharNumber = aadharRaw.replace(/\D/g, "");
     const projectName = form.get("project_name")?.toString().trim() || "";
     const quotedAmountRaw = form.get("quoted_amount")?.toString().trim();
     const consent = form.get("consent")?.toString();
-    const panFile = form.get("pan_file");
-    const aadharFile = form.get("aadhar_file");
     const signatureFile = form.get("signature_file");
 
     const errors: string[] = [];
     if (!fullName) errors.push("Full name is required");
     if (!PHONE_REGEX.test(phone)) errors.push("Invalid phone number (10 digits required)");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email) {
+      errors.push("Email is required");
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.push("Invalid email");
     }
     if (!addressLine) errors.push("Address is required");
@@ -140,50 +132,6 @@ Deno.serve(async (req) => {
     if (!PINCODE_REGEX.test(pincode)) errors.push("Invalid pincode");
     if (!projectName) errors.push("Project name is required");
     if (consent !== "true") errors.push("Consent is required");
-
-    const hasPanNumber = Boolean(panNumber);
-    const hasPanFile = panFile instanceof File;
-    const hasAadharNumber = Boolean(aadharNumber);
-    const hasAadharFile = aadharFile instanceof File;
-
-    if (hasPanNumber || hasPanFile) {
-      if (hasPanNumber && !PAN_REGEX.test(panNumber)) {
-        errors.push("Invalid PAN number");
-      }
-      if (hasPanNumber && !hasPanFile) {
-        errors.push("PAN document is required when PAN number is provided");
-      }
-      if (hasPanFile && !hasPanNumber) {
-        errors.push("PAN number is required when uploading PAN document");
-      }
-      const panErr = validateFileIfPresent(panFile, "PAN document");
-      if (panErr) errors.push(panErr);
-    }
-
-    if (hasAadharNumber || hasAadharFile) {
-      if (hasAadharNumber && !AADHAR_REGEX.test(aadharNumber)) {
-        errors.push("Invalid Aadhaar number (12 digits required)");
-      }
-      if (hasAadharNumber && !hasAadharFile) {
-        errors.push("Aadhaar document is required when Aadhaar number is provided");
-      }
-      if (hasAadharFile && !hasAadharNumber) {
-        errors.push("Aadhaar number is required when uploading Aadhaar document");
-      }
-      const aadharErr = validateFileIfPresent(aadharFile, "Aadhaar document");
-      if (aadharErr) errors.push(aadharErr);
-    }
-
-    const panComplete =
-      hasPanNumber && hasPanFile && PAN_REGEX.test(panNumber);
-    const aadharComplete =
-      hasAadharNumber && hasAadharFile && AADHAR_REGEX.test(aadharNumber);
-
-    if (!panComplete && !aadharComplete) {
-      if (!hasPanNumber && !hasPanFile && !hasAadharNumber && !hasAadharFile) {
-        errors.push("Provide either PAN or Aadhaar (number + document upload)");
-      }
-    }
 
     const hasSignatureFile = signatureFile instanceof File;
     if (!hasSignatureFile) {
@@ -210,31 +158,8 @@ Deno.serve(async (req) => {
 
     const submissionId = crypto.randomUUID();
 
-    const uploadPan = async (): Promise<string | null> => {
-      if (!panComplete || !(panFile instanceof File)) return null;
-      const path = `${submissionId}/pan.${extForMime(panFile.type)}`;
-      const { error } = await supabase.storage
-        .from("kyc-documents")
-        .upload(path, panFile, { contentType: panFile.type, upsert: false });
-      if (error) throw new Error("pan-upload");
-      return path;
-    };
-
-    const uploadAadhar = async (): Promise<string | null> => {
-      if (!aadharComplete || !(aadharFile instanceof File)) return null;
-      const path = `${submissionId}/aadhar.${extForMime(aadharFile.type)}`;
-      const { error } = await supabase.storage
-        .from("kyc-documents")
-        .upload(path, aadharFile, {
-          contentType: aadharFile.type,
-          upsert: false,
-        });
-      if (error) throw new Error("aadhar-upload");
-      return path;
-    };
-
-    const uploadSignature = async (): Promise<string | null> => {
-      if (!(signatureFile instanceof File)) return null;
+    let signaturePath: string | null = null;
+    try {
       const path = `${submissionId}/signature.${extForMime(signatureFile.type)}`;
       const { error } = await supabase.storage
         .from("kyc-documents")
@@ -243,31 +168,8 @@ Deno.serve(async (req) => {
           upsert: false,
         });
       if (error) throw new Error("signature-upload");
-      return path;
-    };
-
-    let panPath: string | null = null;
-    let aadharPath: string | null = null;
-    let signaturePath: string | null = null;
-
-    try {
-      [panPath, aadharPath, signaturePath] = await Promise.all([
-        uploadPan(),
-        uploadAadhar(),
-        uploadSignature(),
-      ]);
-    } catch (e) {
-      const msg = String(e?.message ?? e);
-      const uploaded = [panPath, aadharPath, signaturePath].filter(Boolean) as string[];
-      if (uploaded.length) {
-        await supabase.storage.from("kyc-documents").remove(uploaded);
-      }
-      if (msg.includes("pan")) {
-        return json(500, { error: "Failed to upload PAN document" });
-      }
-      if (msg.includes("aadhar")) {
-        return json(500, { error: "Failed to upload Aadhaar document" });
-      }
+      signaturePath = path;
+    } catch {
       return json(500, { error: "Failed to upload signature document" });
     }
 
@@ -278,17 +180,17 @@ Deno.serve(async (req) => {
         id: submissionId,
         full_name: fullName,
         phone,
-        email: email || null,
+        email,
         address_line: addressLine,
         city,
         state,
         pincode,
-        pan_number: panComplete ? panNumber : null,
-        aadhar_number: aadharComplete ? aadharNumber : null,
+        pan_number: null,
+        aadhar_number: null,
         project_name: projectName,
         quoted_amount: Number.isFinite(quotedAmount) ? quotedAmount : null,
-        pan_image_path: panPath,
-        aadhar_image_path: aadharPath,
+        pan_image_path: null,
+        aadhar_image_path: null,
         signature_image_path: signaturePath,
         consent_at: new Date().toISOString(),
         consent_ip: clientIp,
@@ -296,9 +198,8 @@ Deno.serve(async (req) => {
 
     if (insertError) {
       console.error("insert failed:", insertError);
-      const toRemove = [panPath, aadharPath, signaturePath].filter(Boolean) as string[];
-      if (toRemove.length) {
-        await supabase.storage.from("kyc-documents").remove(toRemove);
+      if (signaturePath) {
+        await supabase.storage.from("kyc-documents").remove([signaturePath]);
       }
       return json(500, { error: "Failed to save submission" });
     }
