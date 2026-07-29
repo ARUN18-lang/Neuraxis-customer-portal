@@ -9,7 +9,6 @@ import ConsentStep from "../components/steps/ConsentStep";
 import { btnPrimary, btnSecondary } from "../lib/styles";
 import {
   EMPTY_FORM,
-  normalizeAadhar,
   validatePersonal,
   validateAddress,
   validateDocuments,
@@ -44,13 +43,6 @@ export default function SubmitPage() {
   const onFileChange = (name, file) => {
     setForm((prev) => ({ ...prev, [name]: file }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
-  };
-
-  const onAadharChange = (e) => {
-    const digits = normalizeAadhar(e.target.value);
-    const formatted = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-    setForm((prev) => ({ ...prev, aadharNumber: formatted }));
-    setErrors((prev) => ({ ...prev, aadharNumber: undefined }));
   };
 
   const validators = [
@@ -179,9 +171,7 @@ export default function SubmitPage() {
                   <DocumentsStep
                     form={form}
                     errors={errors}
-                    onChange={onChange}
                     onFileChange={onFileChange}
-                    onAadharChange={onAadharChange}
                   />
                 )}
                 {step === 3 && (
