@@ -20,8 +20,6 @@ const statusColors = {
 };
 
 const DOC_LABELS = {
-  pan: "PAN",
-  aadhar: "Aadhaar",
   signature: "Signature",
   quotation: "Quotation",
 };
@@ -31,15 +29,6 @@ function formatDate(iso) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-}
-
-function formatAadhar(value) {
-  if (!value) return "—";
-  const digits = String(value).replace(/\D/g, "");
-  if (digits.length === 12) {
-    return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-  }
-  return value;
 }
 
 function isImagePath(path) {
@@ -346,8 +335,6 @@ export default function AdminDashboard({ onSignOut }) {
 
   const docPaths = selected
     ? {
-        pan: selected.pan_image_path,
-        aadhar: selected.aadhar_image_path,
         signature: selected.signature_image_path,
         quotation: selected.quotation_file_path,
       }
@@ -495,18 +482,6 @@ export default function AdminDashboard({ onSignOut }) {
                       {selected.address_line}, {selected.city}, {selected.state} — {selected.pincode}
                     </dd>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <dt className="text-[12px] uppercase tracking-wide text-[var(--color-muted)]">PAN</dt>
-                      <dd className="font-mono">{selected.pan_number || "—"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[12px] uppercase tracking-wide text-[var(--color-muted)]">Aadhaar</dt>
-                      <dd className="font-mono">
-                        {formatAadhar(selected.aadhar_number || selected.aadhar_last4)}
-                      </dd>
-                    </div>
-                  </div>
                   <div>
                     <dt className="text-[12px] uppercase tracking-wide text-[var(--color-muted)]">Project</dt>
                     <dd>{selected.project_name}</dd>
@@ -560,10 +535,7 @@ export default function AdminDashboard({ onSignOut }) {
                       />
                     ) : null
                   )}
-                  {!docPaths.pan &&
-                    !docPaths.aadhar &&
-                    !docPaths.signature &&
-                    !docPaths.quotation && (
+                  {!docPaths.signature && !docPaths.quotation && (
                       <p className="text-[13px] text-[var(--color-muted)]">No documents uploaded.</p>
                     )}
                 </div>
